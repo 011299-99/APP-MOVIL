@@ -56,8 +56,12 @@ import kotlin.math.roundToLong
 internal enum class Pantalla {
     BIENVENIDA,
     LOGIN,
+    RECUPERAR_CONTRASENA,
     REGISTRO,
     PERFIL,
+    MIS_PEDIDOS,
+    SEGUIMIENTO_INVITADO,
+    DETALLE_PEDIDO,
     CATALOGO,
     DETALLE,
     CARRITO,

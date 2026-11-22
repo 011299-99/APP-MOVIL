@@ -1,21 +1,58 @@
-
 package com.carniceria7hermanos.app.ui
 
+import android.os.Bundle
+import android.app.DatePickerDialog
+import android.app.TimePickerDialog
+import android.util.Patterns
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import com.carniceria7hermanos.app.data.PedidoData
+import coil.compose.AsyncImage
+import com.carniceria7hermanos.app.data.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import retrofit2.HttpException
+import java.text.NumberFormat
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import java.util.Calendar
+import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.roundToLong
 
 // ========================================
-// CONFIRMACION Y ESTADO DEL PAGO
+// CONFIRMACION Y OPCION DE PAGAR ANTICIPO
 // ========================================
 
 @Composable
@@ -27,141 +64,81 @@ internal fun PantallaConfirmacion(
     errorConsulta: String?,
     onPagar: () -> Unit,
     onConsultarEstado: () -> Unit,
-    onContinuar: () -> Unit
+    onContinuar: () -> Unit,
+    onCopiarAccesoInvitado: () -> Unit
 ) {
+    val requierePago = pedido?.pago_requerido == true ||
+            pedido?.estado_pedido == "Pendiente de pago"
+    val cancelado = pedido?.estado_pedido == "Cancelado"
+    val anticipoPagado = pedido?.anticipo_pagado ?: 0.0
+    val saldo = pedido?.saldo_pendiente ?: pedido?.total ?: 0.0
 
-    val requierePago =
-        pedido?.estado_pedido == "Pendiente de pago"
-
-    val cancelado =
-        pedido?.estado_pedido == "Cancelado"
-
-    val anticipoPagado =
-        pedido?.anticipo_pagado ?: 0.0
-
-    val saldo =
-        pedido?.saldo_pendiente
-            ?: pedido?.total
-            ?: 0.0
-
-    // Abrir Mercado Pago una vez cuando
-    // se registra una nueva solicitud.
+    // Solo se abre al entrar con una nueva solicitud provisional.
+    // Volver del navegador NO vuelve a abrir Mercado Pago.
     LaunchedEffect(pedido?.id_pedido_app) {
-
         if (requierePago && pedido != null) {
             onPagar()
         }
     }
 
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    listOf(Vino, Oscuro)
-                )
-            )
+            .background(Brush.verticalGradient(listOf(Vino, Oscuro)))
             .padding(20.dp),
-
         contentAlignment = Alignment.Center
     ) {
-
         Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(
-                containerColor = Color.White
-            ),
+            modifier = Modifier.fillMaxWidth().heightIn(max = maxHeight),
+            colors = CardDefaults.cardColors(containerColor = Color.White),
             shape = RoundedCornerShape(22.dp)
         ) {
-
             Column(
-                modifier = Modifier.padding(24.dp),
-
+                modifier = Modifier.verticalScroll(rememberScrollState()).padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-
-                verticalArrangement =
-                    Arrangement.spacedBy(14.dp)
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-
                 Text(
                     text = when {
                         cancelado -> "Pedido cancelado"
                         requierePago -> "Anticipo pendiente"
                         else -> "Pedido recibido"
                     },
-                    style =
-                        MaterialTheme.typography.headlineSmall,
+                    style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Black
                 )
-
                 Text(
                     text = when {
-                        cancelado ->
-                            "Esta solicitud ya no está activa."
-
+                        cancelado -> "La solicitud ya no está activa."
                         requierePago ->
-                            "Tu pedido se registró de forma provisional. " +
-                                    "Para confirmarlo, paga el anticipo."
-
-                        else ->
-                            "Tu pedido fue recibido correctamente."
+                            "Tu pedido se registró. Para confirmarlo, completa el anticipo en Mercado Pago."
+                        else -> "Tu pedido fue registrado correctamente."
                     }
                 )
-
                 Text(
                     text = pedido?.folio ?: "Sin folio",
                     color = Rojo,
                     fontWeight = FontWeight.Black
                 )
-
-                Text(
-                    text = "Total: ${
-                        dinero(pedido?.total ?: 0.0)
-                    }"
-                )
+                Text("Total: ${dinero(pedido?.total ?: 0.0)}")
 
                 if (requierePago) {
-
+                    Text("Anticipo por pagar: ${dinero(pedido?.anticipo ?: 0.0)}")
+                    Text("Saldo después del anticipo: ${dinero(pedido?.restante ?: 0.0)}")
                     Text(
-                        text = "Anticipo por pagar: ${
-                            dinero(pedido?.anticipo ?: 0.0)
-                        }",
-                        fontWeight = FontWeight.Bold
-                    )
-
-                    Text(
-                        text = "Restante después del anticipo: ${
-                            dinero(pedido?.restante ?: 0.0)
-                        }"
-                    )
-
-                    Text(
-                        text = "El pedido se confirmará " +
-                                "cuando Laravel verifique el pago.",
+                        "El pago solo se confirma cuando Laravel recibe la verificación de Mercado Pago.",
                         color = Gris,
-                        style =
-                            MaterialTheme.typography.bodySmall
+                        style = MaterialTheme.typography.bodySmall
                     )
-
-                    if (!errorPago.isNullOrBlank()) {
-                        Text(
-                            text = errorPago,
-                            color = Rojo
-                        )
+                    if (errorPago != null) {
+                        Text(errorPago, color = Rojo)
                     }
-
                     Button(
                         onClick = onPagar,
-                        enabled =
-                            !cargandoPago && !consultandoEstado,
-
+                        enabled = !cargandoPago,
                         modifier = Modifier.fillMaxWidth(),
-
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Rojo
-                        )
+                        colors = ButtonDefaults.buttonColors(containerColor = Rojo)
                     ) {
-
                         if (cargandoPago) {
                             CircularProgressIndicator(
                                 modifier = Modifier.size(22.dp),
@@ -169,96 +146,67 @@ internal fun PantallaConfirmacion(
                                 strokeWidth = 2.dp
                             )
                         } else {
-                            Text(
-                                "Pagar anticipo con Mercado Pago"
-                            )
+                            Text("Pagar anticipo con Mercado Pago")
                         }
                     }
 
-                    // ====================================
-                    // VERIFICAR EL PAGO
-                    // ====================================
-
                     OutlinedButton(
                         onClick = onConsultarEstado,
-                        enabled =
-                            !consultandoEstado && !cargandoPago,
-
+                        enabled = !consultandoEstado && !cargandoPago,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-
                         if (consultandoEstado) {
                             CircularProgressIndicator(
                                 modifier = Modifier.size(20.dp),
                                 strokeWidth = 2.dp
                             )
                         } else {
-                            Text(
-                                "Comprobar si ya se acreditó"
-                            )
+                            Text("Comprobar si ya se acreditó")
                         }
                     }
-
                     if (!errorConsulta.isNullOrBlank()) {
-                        Text(
-                            text = errorConsulta,
-                            color = Rojo,
-                            style =
-                                MaterialTheme.typography.bodySmall
-                        )
+                        Text(errorConsulta, color = Rojo,
+                            style = MaterialTheme.typography.bodySmall)
                     }
-
                     Text(
-                        text = "Al regresar de Mercado Pago " +
-                                "se consultará el estado del pedido. " +
-                                "Si todavía está pendiente, " +
-                                "puedes comprobarlo nuevamente.",
+                        "Al volver de Mercado Pago consultaremos el estado " +
+                                "en Laravel. Si aún no aparece, usa el botón de comprobar.",
                         color = Gris,
-                        style =
-                            MaterialTheme.typography.bodySmall
+                        style = MaterialTheme.typography.bodySmall
                     )
-
                 } else {
-
                     if (anticipoPagado > 0) {
-                        Text(
-                            text = "Anticipo registrado: ${
-                                dinero(anticipoPagado)
-                            }"
-                        )
+                        Text("Anticipo registrado: ${dinero(anticipoPagado)}")
                     }
-
+                    Text("Pendiente al entregar: ${dinero(saldo)}")
                     Text(
-                        text = "Pendiente al entregar: ${
-                            dinero(saldo)
-                        }"
-                    )
-
-                    Text(
-                        text = "Estado del pedido: ${
-                            pedido?.estado_pedido
-                                ?: "Sin información"
-                        }",
+                        "Estado del pedido: ${pedido?.estado_pedido ?: "Sin información"}",
                         color = Gris
                     )
                 }
 
+                // Guardar el acceso por si cambia o reinstala el teléfono.
+                // Solo se copia a petición del cliente.
+                if (pedido?.tipo_cliente == "Invitado" &&
+                    !pedido.token_seguimiento.isNullOrBlank()
+                ) {
+                    Text(
+                        "Tu seguimiento se guardó en este teléfono. " +
+                                "Puedes guardar también el código privado para recuperarlo después.",
+                        color = Gris,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    TextButton(onClick = onCopiarAccesoInvitado) {
+                        Text("Copiar folio y código privado")
+                    }
+                }
+
                 OutlinedButton(
                     onClick = onContinuar,
-
-                    enabled =
-                        !cargandoPago && !consultandoEstado,
-
+                    enabled = !cargandoPago && !consultandoEstado,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-
-                    Text(
-                        if (requierePago) {
-                            "Salir sin pagar"
-                        } else {
-                            "Volver al catálogo"
-                        }
-                    )
+                    Text(if (requierePago) "Salir sin pagar" else "Volver al catálogo")
                 }
             }
         }

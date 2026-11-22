@@ -58,7 +58,8 @@ internal fun PantallaBienvenida(
     cliente: ClienteDto?,
     onCatalogo: () -> Unit,
     onLogin: () -> Unit,
-    onRegistro: () -> Unit
+    onRegistro: () -> Unit,
+    onSeguimientoInvitado: () -> Unit
 ) {
 
     Box(
@@ -198,6 +199,16 @@ internal fun PantallaBienvenida(
 
                     Text("Ver catálogo")
                 }
+            }
+
+            OutlinedButton(
+                onClick = onSeguimientoInvitado,
+                modifier = Modifier.fillMaxWidth().height(54.dp),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = Color.White
+                )
+            ) {
+                Text("Consultar pedido de invitado")
             }
         }
     }

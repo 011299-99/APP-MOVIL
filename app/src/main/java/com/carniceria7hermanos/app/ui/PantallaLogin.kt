@@ -59,6 +59,7 @@ internal fun PantallaLogin(
     error: String?,
     onVolver: () -> Unit,
     onRegistro: () -> Unit,
+    onRecuperarContrasena: () -> Unit,
     onLogin: (String, String) -> Unit
 ) {
 
@@ -207,6 +208,14 @@ internal fun PantallaLogin(
 
                     Text("Iniciar sesión")
                 }
+            }
+
+            TextButton(
+                onClick = onRecuperarContrasena,
+                enabled = !cargando,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("¿Olvidaste tu contraseña?", color = Vino)
             }
 
             HorizontalDivider()
