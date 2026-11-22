@@ -1,5 +1,6 @@
 package com.carniceria7hermanos.app.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -8,11 +9,15 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.carniceria7hermanos.app.R
 import com.carniceria7hermanos.app.data.ReferenciaPedidoInvitado
 
 @Composable
@@ -27,317 +32,262 @@ internal fun PantallaSeguimientoInvitado(
     onVerificarCorreo: (String, String) -> Unit,
     onOlvidar: (String) -> Unit
 ) {
-    var folio by rememberSaveable {
-        mutableStateOf("")
-    }
-
-    // El codigo temporal no se guarda
-    // permanentemente en Android.
-    var codigo by remember {
-        mutableStateOf("")
-    }
-
-    var validacion by remember {
-        mutableStateOf<String?>(null)
-    }
+    var folio by rememberSaveable { mutableStateOf("") }
+    var codigo by remember { mutableStateOf("") }
+    var validacion by remember { mutableStateOf<String?>(null) }
 
     val folioLimpio = folio.trim().uppercase()
+    val codigoSolicitado = folioLimpio.isNotBlank() && folioEsperandoCodigo == folioLimpio
 
-    val codigoSolicitado =
-        folioEsperandoCodigo == folioLimpio
-
-    Column(
-        modifier = Modifier.fillMaxSize()
-    ) {
-
+    Column(Modifier.fillMaxSize().background(Fondo)) {
         Encabezado(
-            titulo = "Seguimiento de invitado",
-            subtitulo = "Busca tu pedido por su folio",
+            titulo = "Mis pedidos",
+            subtitulo = "Seguimiento de compras como invitado",
             onVolver = onVolver
         )
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 17.dp),
+            verticalArrangement = Arrangement.spacedBy(15.dp)
         ) {
-
-            // =================================
-            // PEDIDOS GUARDADOS
-            // =================================
+            item {
+                Card(
+                    shape = RoundedCornerShape(22.dp),
+                    colors = CardDefaults.cardColors(containerColor = Vino),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(Brush.horizontalGradient(listOf(Vino, VinoProfundo)))
+                            .padding(17.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconoCircularPremium(
+                            icono = R.drawable.mp_nav_carrito,
+                            modifier = Modifier.size(54.dp),
+                            fondo = Crema,
+                            colorIcono = Vino,
+                            paddingInterno = 12.dp
+                        )
+                        Spacer(Modifier.width(13.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                "Tus compras, a la mano",
+                                fontSize = 18.sp,
+                                color = Color.White,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                            Text(
+                                "Consulta el estado y los detalles de tu pedido.",
+                                color = Crema,
+                                fontSize = 12.sp
+                            )
+                        }
+                    }
+                }
+            }
 
             item {
-                Text(
-                    "Pedidos guardados en este teléfono",
-                    fontWeight = FontWeight.Bold,
-                    color = Oscuro
-                )
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        "Pedidos guardados",
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Oscuro,
+                        fontSize = 18.sp
+                    )
+                    Surface(color = Color(0xFFF6E5DA), shape = RoundedCornerShape(30.dp)) {
+                        Text(
+                            "${referencias.size}",
+                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 5.dp),
+                            color = Vino,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp
+                        )
+                    }
+                }
             }
 
             if (referencias.isEmpty()) {
-
                 item {
-                    Text(
-                        "No hay pedidos guardados en este teléfono. " +
-                                "Puedes recuperar tu pedido usando su folio " +
-                                "y correo de compra.",
-                        color = Gris
-                    )
+                    CajaPremium7H {
+                        Text(
+                            "Todavía no tienes pedidos guardados en este teléfono.",
+                            fontWeight = FontWeight.SemiBold,
+                            color = Oscuro
+                        )
+                        Text(
+                            "Cuando compres como invitado, podrás consultar aquí el pedido. También puedes recuperarlo con el folio y el correo de compra.",
+                            color = Gris,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
                 }
             }
 
-            items(
-                referencias,
-                key = { it.folio }
-            ) { referencia ->
-
+            items(referencias, key = { it.folio }) { referencia ->
                 Card(
-                    colors = CardDefaults.cardColors(
-                        containerColor = Color.White
-                    ),
-                    shape = RoundedCornerShape(14.dp)
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    shape = RoundedCornerShape(19.dp),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
                 ) {
-
                     Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement =
-                            Arrangement.spacedBy(8.dp)
+                        Modifier.padding(17.dp),
+                        verticalArrangement = Arrangement.spacedBy(13.dp)
                     ) {
-
+                        Text(
+                            "PEDIDO GUARDADO",
+                            color = Vino,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 10.sp,
+                            letterSpacing = 1.1.sp
+                        )
                         Text(
                             referencia.folio,
+                            color = Oscuro,
+                            fontSize = 15.sp,
                             fontWeight = FontWeight.Bold
                         )
+                        Button(
+                            onClick = { onConsultar(referencia) },
+                            enabled = !cargando,
+                            modifier = Modifier.fillMaxWidth().height(49.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Vino)
+                        ) {
+                            Text("Ver estado y detalles  ›", fontWeight = FontWeight.Bold)
+                        }
+                        TextButton(
+                            onClick = { onOlvidar(referencia.folio) },
+                            enabled = !cargando,
+                            modifier = Modifier.align(Alignment.CenterHorizontally)
+                        ) {
+                            Text(
+                                "Quitar acceso de este teléfono",
+                                color = Gris,
+                                fontSize = 12.sp
+                            )
+                        }
+                    }
+                }
+            }
 
+            item {
+                Text(
+                    "Recuperar otro pedido",
+                    color = Oscuro,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 18.sp
+                )
+            }
+
+            item {
+                Card(
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(17.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text(
+                            "Busca tu compra por folio",
+                            fontWeight = FontWeight.Bold,
+                            color = Oscuro
+                        )
+                        OutlinedTextField(
+                            value = folio,
+                            onValueChange = {
+                                folio = it.uppercase().take(40)
+                                codigo = ""
+                                validacion = null
+                            },
+                            label = { Text("Folio del pedido") },
+                            placeholder = { Text("PED-APP-...") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = Vino,
+                                unfocusedBorderColor = Borde
+                            )
+                        )
+                        Text(
+                            "Si lo compraste en otro teléfono, enviaremos un código al correo utilizado durante la compra.",
+                            color = Gris,
+                            fontSize = 12.sp
+                        )
                         Button(
                             onClick = {
-                                onConsultar(referencia)
+                                validacion = if (folioLimpio.isBlank()) "Escribe el folio del pedido." else null
+                                if (validacion == null) onBuscarFolio(folioLimpio)
                             },
                             enabled = !cargando,
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Rojo
+                            modifier = Modifier.fillMaxWidth().height(50.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Vino)
+                        ) {
+                            Text(
+                                if (codigoSolicitado) "Enviar otro código" else "Buscar pedido",
+                                fontWeight = FontWeight.Bold
                             )
-                        ) {
-                            Text("Ver pedido y seguimiento")
                         }
 
-                        TextButton(
-                            onClick = {
-                                onOlvidar(referencia.folio)
-                            },
-                            enabled = !cargando
-                        ) {
-                            Text("Quitar acceso de este teléfono")
-                        }
-                    }
-                }
-            }
-
-            item {
-                HorizontalDivider()
-            }
-
-            // =================================
-            // BUSCAR PEDIDO POR FOLIO
-            // =================================
-
-            item {
-
-                Text(
-                    "Buscar un pedido por su folio",
-                    fontWeight = FontWeight.Bold,
-                    color = Oscuro
-                )
-            }
-
-            item {
-
-                OutlinedTextField(
-                    value = folio,
-                    onValueChange = {
-
-                        folio = it.uppercase().take(40)
-
-                        codigo = ""
-                        validacion = null
-                    },
-                    label = {
-                        Text("Número de pedido (folio)")
-                    },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-
-            item {
-
-                Text(
-                    "Si ya guardaste este pedido, se abrirá " +
-                            "directamente. En otro teléfono recibirás " +
-                            "un código en el correo que usaste al comprar.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Gris
-                )
-            }
-
-            // =================================
-            // BOTON BUSCAR PEDIDO
-            // =================================
-
-            item {
-
-                Button(
-                    onClick = {
-
-                        validacion =
-                            if (folioLimpio.isBlank()) {
-                                "Escribe el número de pedido."
-                            } else {
-                                null
-                            }
-
-                        if (validacion == null) {
-                            onBuscarFolio(folioLimpio)
-                        }
-                    },
-                    enabled = !cargando,
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Rojo
-                    )
-                ) {
-
-                    Text(
                         if (codigoSolicitado) {
-                            "Enviar otro código"
-                        } else {
-                            "Buscar pedido"
-                        }
-                    )
-                }
-            }
-
-            // =================================
-            // VERIFICACION POR CORREO
-            // =================================
-
-            if (codigoSolicitado) {
-
-                item {
-
-                    Text(
-                        "Revisa el correo registrado en tu pedido. " +
-                                "Si existe el folio, recibirás un código " +
-                                "válido por 10 minutos.",
-                        color = Gris,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-
-                item {
-
-                    OutlinedTextField(
-                        value = codigo,
-                        onValueChange = { nuevo ->
-
-                            codigo = nuevo
-                                .filter(Char::isDigit)
-                                .take(6)
-
-                            validacion = null
-                        },
-                        label = {
-                            Text("Código recibido por correo")
-                        },
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Number
-                        ),
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-
-                // =================================
-                // VERIFICAR CODIGO
-                // =================================
-
-                item {
-
-                    Button(
-                        onClick = {
-
-                            validacion =
-                                if (codigo.length != 6) {
-
-                                    "Escribe el código de seis números " +
-                                            "que recibiste."
-
-                                } else {
-                                    null
-                                }
-
-                            if (validacion == null) {
-
-                                onVerificarCorreo(
-                                    folioLimpio,
-                                    codigo
+                            HorizontalDivider(color = Borde)
+                            Text("Verifica tu correo", fontWeight = FontWeight.Bold, color = Oscuro)
+                            Text(
+                                "Escribe el código de seis dígitos. Vence en 10 minutos.",
+                                color = Gris,
+                                fontSize = 12.sp
+                            )
+                            OutlinedTextField(
+                                value = codigo,
+                                onValueChange = {
+                                    codigo = it.filter(Char::isDigit).take(6)
+                                    validacion = null
+                                },
+                                label = { Text("Código recibido") },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(14.dp),
+                                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Vino)
+                            )
+                            OutlinedButton(
+                                onClick = {
+                                    validacion = if (codigo.length != 6) "Escribe los seis números del código." else null
+                                    if (validacion == null) onVerificarCorreo(folioLimpio, codigo)
+                                },
+                                enabled = !cargando,
+                                modifier = Modifier.fillMaxWidth().height(49.dp),
+                                shape = RoundedCornerShape(14.dp)
+                            ) {
+                                Text(
+                                    "Verificar y abrir pedido",
+                                    color = Vino,
+                                    fontWeight = FontWeight.Bold
                                 )
                             }
-                        },
-                        enabled = !cargando,
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Rojo
-                        )
-                    ) {
+                        }
 
-                        Text(
-                            "Verificar correo y abrir pedido"
-                        )
+                        if (validacion != null) Text(validacion.orEmpty(), color = Rojo)
+                        if (error != null) Text(error, color = Rojo)
+                        if (cargando) {
+                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = Vino)
+                        }
                     }
                 }
             }
 
-            // =================================
-            // MOSTRAR ERRORES
-            // =================================
-
-            if (validacion != null) {
-
-                item {
-
-                    Text(
-                        validacion.orEmpty(),
-                        color = Rojo
-                    )
-                }
-            }
-
-            if (error != null) {
-
-                item {
-
-                    Text(
-                        error,
-                        color = Rojo
-                    )
-                }
-            }
-
-            // =================================
-            // INDICADOR DE CARGA
-            // =================================
-
-            if (cargando) {
-
-                item {
-
-                    LinearProgressIndicator(
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            }
+            item { Spacer(Modifier.height(8.dp)) }
         }
     }
 }

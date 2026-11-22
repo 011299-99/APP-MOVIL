@@ -1,114 +1,131 @@
 package com.carniceria7hermanos.app.ui
 
-import android.os.Bundle
-import android.app.DatePickerDialog
-import android.app.TimePickerDialog
-import android.util.Patterns
-import androidx.activity.ComponentActivity
-import androidx.activity.compose.BackHandler
-import androidx.activity.compose.setContent
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
-import com.carniceria7hermanos.app.data.*
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import org.json.JSONObject
-import retrofit2.HttpException
-import java.text.NumberFormat
-import java.time.LocalDate
-import java.time.LocalDateTime
-import java.time.LocalTime
-import java.time.format.DateTimeFormatter
-import java.util.Calendar
-import java.util.Locale
-import kotlin.math.abs
-import kotlin.math.roundToLong
-
-// ========================================
-// COMPONENTES COMPARTIDOS
-// ========================================
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
+import com.carniceria7hermanos.app.R
+import com.carniceria7hermanos.app.data.ProductoDto
 
 @Composable
 internal fun Encabezado(
     titulo: String,
     subtitulo: String,
-    onVolver: (() -> Unit)? = null
+    onVolver: (() -> Unit)? = null,
+    onCuenta: (() -> Unit)? = null
 ) {
-
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(
-                Brush.horizontalGradient(
-                    listOf(Vino, Oscuro)
-                )
-            )
-            .padding(16.dp),
-
+        modifier = Modifier.fillMaxWidth()
+            .background(Brush.horizontalGradient(listOf(Vino, VinoProfundo)))
+            .padding(horizontal = 18.dp, vertical = 17.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-
         if (onVolver != null) {
-
-            Text(
-                text = "‹",
-                color = Color.White,
-
-                style =
-                    MaterialTheme.typography.headlineLarge,
-
-                modifier = Modifier
-                    .clickable {
-                        onVolver()
-                    }
-                    .padding(end = 18.dp)
-            )
+            Box(
+                modifier = Modifier.size(38.dp)
+                    .clip(CircleShape)
+                    .clickable(onClick = onVolver),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("‹", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Light)
+            }
+            Spacer(Modifier.width(7.dp))
         }
 
-        Column {
-
+        Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = titulo,
+                titulo,
                 color = Color.White,
-                fontWeight = FontWeight.Black,
-
-                style =
-                    MaterialTheme.typography.titleLarge
+                fontWeight = FontWeight.ExtraBold,
+                style = MaterialTheme.typography.titleLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
+            if (subtitulo.isNotBlank()) {
+                Spacer(Modifier.height(2.dp))
+                Text(subtitulo, color = Dorado, style = MaterialTheme.typography.bodySmall)
+            }
+        }
 
-            Text(
-                text = subtitulo,
-                color = Dorado,
-
-                style =
-                    MaterialTheme.typography.bodySmall
+        Box(
+            modifier = Modifier
+                .size(42.dp)
+                .then(if (onCuenta != null) Modifier.clickable(onClick = onCuenta) else Modifier),
+            contentAlignment = Alignment.Center
+        ) {
+            LogoCircular7H(
+                modifier = Modifier.fillMaxSize(),
+                paddingInterno = 8.dp,
+                fondo = Color(0xFF8A1623)
             )
         }
+    }
+}
+
+@Composable
+internal fun LogoCircular7H(
+    modifier: Modifier = Modifier,
+    paddingInterno: Dp = 10.dp,
+    fondo: Color = Crema
+) {
+    Box(
+        modifier = modifier
+            .clip(CircleShape)
+            .background(fondo),
+        contentAlignment = Alignment.Center
+    ) {
+        Image(
+            painter = painterResource(id = R.drawable.logo_7h_bull),
+            contentDescription = "Logo Carnicería 7 Hermanos",
+            contentScale = ContentScale.Fit,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingInterno)
+        )
+    }
+}
+
+@Composable
+internal fun IconoCircularPremium(
+    @DrawableRes icono: Int,
+    modifier: Modifier = Modifier,
+    fondo: Color = Crema,
+    colorIcono: Color = Vino,
+    paddingInterno: Dp = 11.dp
+) {
+    Box(
+        modifier = modifier
+            .clip(CircleShape)
+            .background(fondo),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            painter = painterResource(id = icono),
+            contentDescription = null,
+            tint = colorIcono,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingInterno)
+        )
     }
 }
 
@@ -119,24 +136,20 @@ internal fun Campo(
     tipo: KeyboardType = KeyboardType.Text,
     onCambio: (String) -> Unit
 ) {
-
     OutlinedTextField(
         value = valor,
         onValueChange = onCambio,
-
-        label = {
-            Text(etiqueta)
-        },
-
-        keyboardOptions = KeyboardOptions(
-            keyboardType = tipo
-        ),
-
+        label = { Text(etiqueta) },
+        keyboardOptions = KeyboardOptions(keyboardType = tipo),
         singleLine = true,
-
         modifier = Modifier.fillMaxWidth(),
-
-        shape = RoundedCornerShape(14.dp)
+        shape = RoundedCornerShape(15.dp),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = Vino,
+            unfocusedBorderColor = Borde,
+            focusedContainerColor = Color.White,
+            unfocusedContainerColor = Color.White
+        )
     )
 }
 
@@ -145,35 +158,12 @@ internal fun ImagenProducto(
     producto: ProductoDto,
     modifier: Modifier = Modifier
 ) {
-
-    Box(
-        modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
-            .background(Color(0xFFF3E5DB)),
-
-        contentAlignment = Alignment.Center
-    ) {
-
-        if (!producto.imagen_url.isNullOrBlank()) {
-
-            AsyncImage(
-                model = producto.imagen_url,
-                contentDescription = producto.nombre,
-
-                contentScale = ContentScale.Fit,
-
-                modifier = Modifier.fillMaxSize()
-            )
-
-        } else {
-
-            Text(
-                text = "7H",
-                color = Rojo,
-                fontWeight = FontWeight.Black
-            )
-        }
-    }
+    Image(
+        painter = painterResource(fotoProducto7H(producto)),
+        contentDescription = producto.nombre,
+        contentScale = ContentScale.Crop,
+        modifier = modifier.clip(RoundedCornerShape(15.dp))
+    )
 }
 
 @Composable
@@ -184,53 +174,66 @@ internal fun BarraCarrito(
     habilitado: Boolean,
     onClick: () -> Unit
 ) {
-
-    Surface(
-        color = Oscuro,
-        shadowElevation = 8.dp
-    ) {
-
+    Surface(color = Color.White, shadowElevation = 9.dp) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-
-            verticalAlignment = Alignment.CenterVertically
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-
-            Column(
-                modifier = Modifier.weight(1f)
-            ) {
-
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "$cantidad productos",
-
-                    color = Color.White,
-
-                    fontWeight = FontWeight.Bold
+                    if (cantidad == 1) "1 producto" else "$cantidad productos",
+                    color = Gris,
+                    fontSize = 12.sp
                 )
-
-                Text(
-                    text = dinero(total),
-
-                    color = Dorado,
-
-                    fontWeight = FontWeight.Black
-                )
+                Text(dinero(total), color = Vino, fontWeight = FontWeight.Black, fontSize = 21.sp)
             }
-
             Button(
                 onClick = onClick,
-
                 enabled = habilitado,
-
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Rojo
-                )
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.height(46.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Vino)
             ) {
-
-                Text(texto)
+                Text(texto, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.width(7.dp))
+                Text("›", fontSize = 22.sp)
             }
         }
+    }
+}
+
+@Composable
+internal fun TituloSeccion7H(titulo: String, detalle: String? = null) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(
+            titulo,
+            fontWeight = FontWeight.ExtraBold,
+            color = Oscuro,
+            style = MaterialTheme.typography.titleMedium
+        )
+        if (!detalle.isNullOrBlank()) {
+            Text(detalle, color = Gris, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+@Composable
+internal fun CajaPremium7H(contenido: @Composable ColumnScope.() -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    ) {
+        Column(
+            modifier = Modifier.padding(17.dp),
+            verticalArrangement = Arrangement.spacedBy(11.dp),
+            content = contenido
+        )
     }
 }

@@ -1,34 +1,56 @@
-
 package com.carniceria7hermanos.app.ui
 
+import android.os.Bundle
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.util.Patterns
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import com.carniceria7hermanos.app.data.ClienteDto
-import com.carniceria7hermanos.app.data.ClientePedidoRequest
+import coil.compose.AsyncImage
+import com.carniceria7hermanos.app.data.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import retrofit2.HttpException
+import java.text.NumberFormat
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Calendar
 import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.roundToLong
 
 // ========================================
-// FORMULARIO DE PEDIDOS
+// FORMULARIO DE PEDIDO: FECHA, HORA, WHATSAPP
 // ========================================
 
 @Composable
@@ -40,12 +62,6 @@ internal fun PantallaDatosPedido(
     onVolver: () -> Unit,
     onEnviar: (ClientePedidoRequest, Boolean) -> Unit
 ) {
-
-    val contexto = LocalContext.current
-
-    // ====================================
-    // DATOS DEL CLIENTE
-    // ====================================
 
     var nombre by rememberSaveable {
         mutableStateOf("")
@@ -67,18 +83,39 @@ internal fun PantallaDatosPedido(
         mutableStateOf("")
     }
 
+    // Se sugiere automáticamente la fecha y la hora del
+    // dispositivo, adelantadas cinco minutos para que
+    // el horario nunca comience en el pasado.
+    val fechaHoraInicial = remember {
+        LocalDateTime.now().plusMinutes(5)
+    }
+
+    var fecha by rememberSaveable {
+        mutableStateOf(fechaHoraInicial.toLocalDate().toString())
+    }
+
+    var horario by rememberSaveable {
+        mutableStateOf(
+            fechaHoraInicial.format(
+                DateTimeFormatter.ofPattern("HH:mm")
+            )
+        )
+    }
+
     var notas by rememberSaveable {
         mutableStateOf("")
     }
 
-    var autorizaWhatsapp by rememberSaveable {
-        mutableStateOf(false)
+    // Invitados: 30 % obligatorio. Registrados: anticipo opcional.
+    var elegirAnticipo by rememberSaveable(cliente?.id_cliente_app) {
+        mutableStateOf(cliente == null)
     }
+    val pagarAnticipo = cliente == null || elegirAnticipo
 
-    // Solo los registrados pueden elegir
-    // si quieren pagar el anticipo.
 
-    var pagarAnticipo by rememberSaveable {
+    // La autorización se solicita de forma opcional
+    // para cada pedido (invitados y registrados).
+    var autorizaWhatsapp by rememberSaveable {
         mutableStateOf(false)
     }
 
@@ -90,79 +127,45 @@ internal fun PantallaDatosPedido(
     val telefonoFinal = cliente?.telefono ?: telefono
     val correoFinal = cliente?.correo ?: correo
 
-    // ====================================
-    // FECHA Y HORA AUTOMATICAS
-    // ====================================
-
-    val fechaHoraInicial = remember {
-        LocalDateTime.now().plusMinutes(5)
-    }
-
-    var fecha by rememberSaveable {
-        mutableStateOf(
-            fechaHoraInicial.toLocalDate().toString()
-        )
-    }
-
+    val contextoSelector = LocalContext.current
     val formatoHora = remember {
         DateTimeFormatter.ofPattern("HH:mm")
     }
-
-    var horario by rememberSaveable {
-        mutableStateOf(
-            fechaHoraInicial.format(formatoHora)
-        )
-    }
-
     val formatoFechaVisible = remember {
         DateTimeFormatter.ofPattern(
             "EEEE d 'de' MMMM 'de' yyyy",
             Locale("es", "MX")
         )
     }
-
     val formatoHoraVisible = remember {
-        DateTimeFormatter.ofPattern(
-            "hh:mm a",
-            Locale("es", "MX")
-        )
+        DateTimeFormatter.ofPattern("hh:mm a", Locale("es", "MX"))
     }
 
     val fechaVisible = remember(fecha) {
         runCatching {
-            LocalDate.parse(fecha)
-                .format(formatoFechaVisible)
+            LocalDate.parse(fecha).format(formatoFechaVisible)
         }.getOrDefault(fecha)
     }
 
     val horaVisible = remember(horario) {
         runCatching {
-            LocalTime.parse(horario)
-                .format(formatoHoraVisible)
+            LocalTime.parse(horario).format(formatoHoraVisible)
         }.getOrDefault(horario)
     }
 
-    // Invitado: anticipo obligatorio.
-    // Registrado: anticipo opcional.
-
-    val requiereAnticipo =
-        cliente == null || pagarAnticipo
-
-    // ====================================
-    // INTERFAZ
-    // ====================================
-
     Column(
-        modifier = Modifier.fillMaxSize()
+        modifier = Modifier.fillMaxSize().background(Fondo)
     ) {
 
         Encabezado(
             titulo = "Confirmar pedido",
+
             subtitulo = if (cliente != null) {
                 "Pedido con tu cuenta"
             } else {
                 "Pedido como invitado"
             },
+
             onVolver = {
                 if (!enviando) onVolver()
             }
@@ -179,14 +182,12 @@ internal fun PantallaDatosPedido(
                 Arrangement.spacedBy(12.dp)
         ) {
 
-            // ====================================
-            // CLIENTE
-            // ====================================
-
             Text(
-                text = "Datos del cliente",
+                text = "Información de contacto",
+
                 style =
                     MaterialTheme.typography.titleLarge,
+
                 fontWeight = FontWeight.Black
             )
 
@@ -195,22 +196,18 @@ internal fun PantallaDatosPedido(
                 Card(
                     colors = CardDefaults.cardColors(
                         containerColor = Color.White
-                    ),
-                    modifier = Modifier.fillMaxWidth()
+                    )
                 ) {
 
                     Column(
                         modifier = Modifier.padding(16.dp),
+
                         verticalArrangement =
                             Arrangement.spacedBy(8.dp)
                     ) {
 
                         Text("Nombre: ${cliente.nombre}")
-
-                        Text(
-                            "Teléfono: ${cliente.telefono}"
-                        )
-
+                        Text("Teléfono: ${cliente.telefono}")
                         Text("Correo: ${cliente.correo}")
                     }
                 }
@@ -243,12 +240,9 @@ internal fun PantallaDatosPedido(
 
             HorizontalDivider()
 
-            // ====================================
-            // FORMA DE ENTREGA
-            // ====================================
-
             Text(
-                text = "Forma de entrega",
+                text = "¿Cómo recibirás tu pedido?",
+
                 fontWeight = FontWeight.Bold
             )
 
@@ -260,9 +254,11 @@ internal fun PantallaDatosPedido(
                 FilterChip(
                     selected =
                         tipoEntrega == "Recoger en tienda",
+
                     onClick = {
                         tipoEntrega = "Recoger en tienda"
                     },
+
                     label = {
                         Text("Recoger")
                     }
@@ -271,9 +267,11 @@ internal fun PantallaDatosPedido(
                 FilterChip(
                     selected =
                         tipoEntrega == "Entrega a domicilio",
+
                     onClick = {
                         tipoEntrega = "Entrega a domicilio"
                     },
+
                     label = {
                         Text("Domicilio")
                     }
@@ -291,127 +289,82 @@ internal fun PantallaDatosPedido(
             }
 
             // ====================================
-            // FECHA DE ENTREGA
+            // FECHA: CALENDARIO SIN DIAS PASADOS
             // ====================================
 
             Text(
-                text = "Fecha de entrega",
+                text = "Fecha de entrega o recolección",
                 fontWeight = FontWeight.Bold,
                 color = Oscuro
             )
 
             OutlinedButton(
                 onClick = {
-
                     val hoy = LocalDate.now()
-
-                    val seleccionada = runCatching {
+                    val fechaSeleccionada = runCatching {
                         LocalDate.parse(fecha)
                     }.getOrDefault(hoy)
 
                     val calendario = DatePickerDialog(
-                        contexto,
+                        contextoSelector,
                         { _, anio, mes, dia ->
-
-                            val nuevaFecha = LocalDate.of(
-                                anio,
-                                mes + 1,
-                                dia
-                            )
-
+                            val elegida = LocalDate.of(anio, mes + 1, dia)
                             val ahora = LocalDateTime.now()
 
-                            if (
-                                nuevaFecha.isBefore(
-                                    ahora.toLocalDate()
-                                )
-                            ) {
-
-                                validacion =
-                                    "No puedes elegir una fecha pasada."
-
+                            if (elegida.isBefore(ahora.toLocalDate())) {
+                                validacion = "No puedes seleccionar una fecha anterior a hoy."
                             } else {
+                                fecha = elegida.toString()
 
-                                fecha = nuevaFecha.toString()
+                                // Si se elige hoy y la hora ya pasó,
+                                // sugerimos una nueva hora futura.
+                                val horaActual = runCatching {
+                                    LocalTime.parse(horario)
+                                }.getOrDefault(ahora.toLocalTime())
 
-                                val horaSeleccionada =
-                                    runCatching {
-                                        LocalTime.parse(horario)
-                                    }.getOrDefault(
-                                        ahora.toLocalTime()
-                                    )
-
-                                if (
-                                    !LocalDateTime.of(
-                                        nuevaFecha,
-                                        horaSeleccionada
-                                    ).isAfter(ahora)
-                                ) {
-
-                                    val proxima =
-                                        ahora.plusMinutes(5)
-
-                                    fecha = proxima
-                                        .toLocalDate()
-                                        .toString()
-
-                                    horario = proxima
-                                        .format(formatoHora)
+                                if (!LocalDateTime.of(elegida, horaActual).isAfter(ahora)) {
+                                    val proxima = ahora.plusMinutes(5)
+                                    fecha = proxima.toLocalDate().toString()
+                                    horario = proxima.format(formatoHora)
                                 }
-
                                 validacion = null
                             }
                         },
-                        seleccionada.year,
-                        seleccionada.monthValue - 1,
-                        seleccionada.dayOfMonth
+                        fechaSeleccionada.year,
+                        fechaSeleccionada.monthValue - 1,
+                        fechaSeleccionada.dayOfMonth
                     )
 
-                    // Bloquear dias anteriores.
-
+                    // El calendario solo permite hoy o días futuros.
                     calendario.datePicker.minDate =
                         Calendar.getInstance().apply {
-
                             set(Calendar.HOUR_OF_DAY, 0)
                             set(Calendar.MINUTE, 0)
                             set(Calendar.SECOND, 0)
                             set(Calendar.MILLISECOND, 0)
-
                         }.timeInMillis
 
                     calendario.show()
                 },
-
                 enabled = !enviando,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(60.dp),
-
-                shape = RoundedCornerShape(14.dp)
-            ) {
-
-                Text("📅")
-
-                Spacer(
-                    modifier = Modifier.width(10.dp)
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = Oscuro
                 )
-
+            ) {
+                Text("📅", modifier = Modifier.padding(end = 10.dp))
                 Text(
-                    text = fechaVisible
-                        .replaceFirstChar {
-                            it.uppercase()
-                        },
+                    text = fechaVisible.replaceFirstChar { it.uppercase() },
                     modifier = Modifier.weight(1f)
                 )
-
-                Text(
-                    text = "Cambiar",
-                    color = Vino
-                )
+                Text("Cambiar", color = Vino)
             }
 
             // ====================================
-            // HORA DE ENTREGA
+            // HORA: RELOJ CON VALIDACION
             // ====================================
 
             Text(
@@ -422,106 +375,74 @@ internal fun PantallaDatosPedido(
 
             OutlinedButton(
                 onClick = {
-
                     val ahora = LocalDateTime.now()
-
                     val seleccionada = runCatching {
                         LocalTime.parse(horario)
-                    }.getOrDefault(
-                        ahora.toLocalTime()
-                    )
+                    }.getOrDefault(ahora.toLocalTime())
 
                     TimePickerDialog(
-                        contexto,
+                        contextoSelector,
                         { _, hora, minuto ->
-
-                            val nuevaHora = LocalTime.of(
-                                hora,
-                                minuto
-                            )
-
+                            val nuevaHora = LocalTime.of(hora, minuto)
                             val fechaElegida = runCatching {
                                 LocalDate.parse(fecha)
-                            }.getOrDefault(
-                                LocalDate.now()
-                            )
+                            }.getOrDefault(ahora.toLocalDate())
 
+                            // Para el día de hoy no se acepta una
+                            // hora igual o anterior a la actual.
                             val fechaHoraElegida =
-                                LocalDateTime.of(
-                                    fechaElegida,
-                                    nuevaHora
-                                )
+                                LocalDateTime.of(fechaElegida, nuevaHora)
 
-                            if (
-                                !fechaHoraElegida.isAfter(
-                                    LocalDateTime.now()
-                                )
-                            ) {
-
+                            if (!fechaHoraElegida.isAfter(LocalDateTime.now())) {
                                 validacion =
-                                    "Selecciona una hora futura."
-
+                                    "Selecciona una hora posterior a la actual."
                             } else {
-
-                                horario = nuevaHora
-                                    .format(formatoHora)
-
+                                horario = nuevaHora.format(formatoHora)
                                 validacion = null
                             }
                         },
                         seleccionada.hour,
                         seleccionada.minute,
-                        false
+                        false // Reloj de 12 horas (AM/PM)
                     ).show()
                 },
-
                 enabled = !enviando,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(60.dp),
-
-                shape = RoundedCornerShape(14.dp)
-            ) {
-
-                Text("🕒")
-
-                Spacer(
-                    modifier = Modifier.width(10.dp)
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = Oscuro
                 )
-
+            ) {
+                Text("🕒", modifier = Modifier.padding(end = 10.dp))
                 Text(
                     text = horaVisible,
                     modifier = Modifier.weight(1f)
                 )
-
-                Text(
-                    text = "Cambiar",
-                    color = Vino
-                )
+                Text("Cambiar", color = Vino)
             }
 
             Text(
-                text = "Elige cuándo quieres recibir o "
-                        + "recoger tu pedido. "
-                        + "No se permiten horarios pasados.",
+                text = "Selecciona cuándo quieres recibir o recoger tu pedido. " +
+                        "No se permiten fechas ni horas pasadas.",
                 color = Gris,
-                style =
-                    MaterialTheme.typography.bodySmall
+                style = MaterialTheme.typography.bodySmall
             )
-
-            // ====================================
-            // NOTAS
-            // ====================================
 
             OutlinedTextField(
                 value = notas,
+
                 onValueChange = {
                     notas = it.take(800)
                 },
+
                 label = {
                     Text("Notas generales")
                 },
+
                 modifier = Modifier.fillMaxWidth(),
+
                 minLines = 2,
                 maxLines = 4
             )
@@ -529,26 +450,26 @@ internal fun PantallaDatosPedido(
             HorizontalDivider()
 
             // ====================================
-            // AUTORIZACION WHATSAPP
+            // AUTORIZACION DE WHATSAPP
             // ====================================
 
             Text(
                 text = "Avisos por WhatsApp",
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                color = Oscuro
             )
 
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(
                     containerColor = Color.White
-                )
+                ),
+                shape = RoundedCornerShape(14.dp)
             ) {
-
                 Row(
                     modifier = Modifier.padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-
                     Checkbox(
                         checked = autorizaWhatsapp,
                         onCheckedChange = {
@@ -561,22 +482,21 @@ internal fun PantallaDatosPedido(
                     )
 
                     Column(
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(start = 8.dp)
                     ) {
-
                         Text(
-                            text = "Autorizo recibir avisos de "
-                                    + "este pedido por WhatsApp.",
-                            fontWeight = FontWeight.Medium
+                            text = "Autorizo recibir avisos de este pedido por WhatsApp.",
+                            fontWeight = FontWeight.Medium,
+                            color = Oscuro
                         )
 
                         Text(
-                            text = "Opcional. La carnicería "
-                                    + "podrá enviarte avisos "
-                                    + "sobre el estado del pedido.",
+                            text = "Opcional. La carnicería podrá enviarte " +
+                                    "mensajes sobre el estado de tu pedido.",
                             color = Gris,
-                            style =
-                                MaterialTheme.typography.bodySmall
+                            style = MaterialTheme.typography.bodySmall
                         )
                     }
                 }
@@ -585,146 +505,59 @@ internal fun PantallaDatosPedido(
             HorizontalDivider()
 
             // ====================================
-            // TOTAL Y FORMA DE PAGO
+            // FORMA DE PAGO: SIN CAMBIAR REGLAS
             // ====================================
-
-            Text(
-                text = "Total estimado: ${
-                    dinero(total)
-                }",
-                fontWeight = FontWeight.Black
-            )
-
-            Text(
-                text = "Forma de pago",
-                fontWeight = FontWeight.Bold
-            )
-
-            // ====================================
-            // INVITADO: PAGO OBLIGATORIO
-            // ====================================
-
-            if (cliente == null) {
-
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = Color.White
-                    )
-                ) {
-
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement =
-                            Arrangement.spacedBy(8.dp)
-                    ) {
-
-                        Text(
-                            text = "Anticipo obligatorio del 30 %",
-                            fontWeight = FontWeight.Bold
-                        )
-
-                        Text(
-                            text = "Para que la carnicería "
-                                    + "reciba tu pedido, debes "
-                                    + "pagar primero el anticipo "
-                                    + "mediante Mercado Pago.",
-                            color = Gris,
-                            style =
-                                MaterialTheme.typography.bodySmall
-                        )
-                    }
-                }
-
-            } else {
-
-                // =================================
-                // REGISTRADO: PAGO OPCIONAL
-                // =================================
-
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = Color.White
-                    )
-                ) {
-
-                    Row(
-                        modifier = Modifier.padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-
-                        Column(
-                            modifier = Modifier.weight(1f)
-                        ) {
-
-                            Text(
-                                text = "Pagar anticipo del 30 % ahora",
-                                fontWeight = FontWeight.Bold
-                            )
-
-                            Text(
-                                text = if (pagarAnticipo) {
-                                    "Pagarás con Mercado Pago."
-                                } else {
-                                    "Pagarás todo al recibir "+ "tu pedido."
-                                },
-                                color = Gris,
-                                style =
-                                    MaterialTheme.typography.bodySmall
+            Card(
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.White)
+            ) {
+                Column(modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Forma de pago", fontWeight = FontWeight.Black,
+                        style = MaterialTheme.typography.titleMedium, color = Oscuro)
+                    if (cliente != null) {
+                        Row(verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth()) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Pagar anticipo del 30 % ahora", fontWeight = FontWeight.Bold)
+                                Text("Si no lo eliges, pagarás al recibir tu pedido.",
+                                    color = Gris, style = MaterialTheme.typography.bodySmall)
+                            }
+                            Switch(
+                                checked = elegirAnticipo,
+                                onCheckedChange = { elegirAnticipo = it },
+                                enabled = !enviando
                             )
                         }
-
-                        Switch(
-                            checked = pagarAnticipo,
-                            onCheckedChange = {
-                                pagarAnticipo = it
-                            },
-                            enabled = !enviando
-                        )
+                    } else {
+                        Text("Pedido como invitado: el anticipo del 30 % es obligatorio.",
+                            color = Vino, fontWeight = FontWeight.Medium)
                     }
+                    HorizontalDivider(color = Borde)
+                    Row(modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Total de productos", color = Gris)
+                        Text(dinero(total), fontWeight = FontWeight.Bold)
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Anticipo por pagar", color = Gris)
+                        Text(dinero(if (pagarAnticipo) total * .30 else 0.0),
+                            color = Vino, fontWeight = FontWeight.Bold)
+                    }
+                    Surface(color = Crema, shape = RoundedCornerShape(12.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth().padding(12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Saldo después del anticipo", fontWeight = FontWeight.Bold)
+                            Text(dinero(if (pagarAnticipo) total * .70 else total),
+                                color = Vino, fontWeight = FontWeight.Black)
+                        }
+                    }
+                    Text("El anticipo se acredita únicamente cuando Mercado Pago " +
+                            "confirma la operación.", color = Gris,
+                        style = MaterialTheme.typography.bodySmall)
                 }
             }
-
-            Text(
-                text = "Anticipo del 30 %: ${
-                    dinero(total * 0.30)
-                }",
-                color = Rojo,
-                fontWeight = FontWeight.Bold
-            )
-
-            Text(
-                text = if (requiereAnticipo) {
-
-                    "Restante después del anticipo: ${
-                        dinero(total * 0.70)
-                    }"
-
-                } else {
-
-                    "Total al recibir: ${dinero(total)}"
-                },
-                color = Gris
-            )
-
-            Text(
-                text = if (requiereAnticipo) {
-
-                    "Se abrirá Mercado Pago. "+ "Tu pedido se confirmará "+ "cuando se verifique el anticipo."
-
-                } else {
-
-                    "Tu pedido se registrará sin anticipo."
-                },
-                color = Gris,
-                style =
-                    MaterialTheme.typography.bodySmall
-            )
-
-            // ====================================
-            // ERRORES
-            // ====================================
 
             if (validacion != null) {
 
@@ -742,28 +575,17 @@ internal fun PantallaDatosPedido(
                 )
             }
 
-            // ====================================
-            // BOTON CONFIRMAR
-            // ====================================
-
             Button(
                 onClick = {
 
+                    // Se valida también al tocar Enviar.
+                    // La hora pudo quedar atrás mientras
+                    // el cliente llenaba el formulario.
                     val fechaHoraValida = runCatching {
-
-                        val fechaPedido =
-                            LocalDate.parse(fecha)
-
-                        val horaPedido =
-                            LocalTime.parse(horario)
-
-                        LocalDateTime.of(
-                            fechaPedido,
-                            horaPedido
-                        ).isAfter(
-                            LocalDateTime.now()
-                        )
-
+                        val fechaPedido = LocalDate.parse(fecha)
+                        val horaPedido = LocalTime.parse(horario)
+                        LocalDateTime.of(fechaPedido, horaPedido)
+                            .isAfter(LocalDateTime.now())
                     }.getOrDefault(false)
 
                     validacion = when {
@@ -784,52 +606,49 @@ internal fun PantallaDatosPedido(
                             "Escribe la dirección de entrega."
 
                         !fechaHoraValida ->
-                            "Selecciona una fecha y hora futuras."
+                            "Selecciona una fecha y hora posteriores a la actual."
 
                         else -> null
                     }
 
                     if (validacion == null) {
 
-                        val datos = ClientePedidoRequest(
-
-                            nombre = nombreFinal.trim(),
-
-                            telefono =
-                                telefonoFinal.trim(),
-
-                            correo =
-                                correoFinal.trim(),
-
-                            direccion_entrega =
-                                if (
-                                    tipoEntrega ==
-                                    "Entrega a domicilio"
-                                ) {
-                                    direccion.trim()
-                                } else {
-                                    null
-                                },
-
-                            tipo_entrega = tipoEntrega,
-
-                            fecha_entrega = fecha,
-
-                            horario_entrega = horario,
-
-                            notas = notas
-                                .trim()
-                                .ifBlank {
-                                    null
-                                },
-
-                            whatsapp_autorizado =
-                                autorizaWhatsapp
-                        )
-
                         onEnviar(
-                            datos,
-                            requiereAnticipo
+                            ClientePedidoRequest(
+                                nombre = nombreFinal.trim(),
+                                telefono = telefonoFinal.trim(),
+                                correo = correoFinal.trim(),
+
+                                direccion_entrega =
+                                    if (
+                                        tipoEntrega ==
+                                        "Entrega a domicilio"
+                                    ) {
+                                        direccion.trim()
+                                    } else {
+                                        null
+                                    },
+
+                                tipo_entrega = tipoEntrega,
+
+                                fecha_entrega =
+                                    fecha.trim().ifBlank {
+                                        null
+                                    },
+
+                                horario_entrega =
+                                    horario.trim().ifBlank {
+                                        null
+                                    },
+
+                                notas =
+                                    notas.trim().ifBlank {
+                                        null
+                                    },
+
+                                whatsapp_autorizado = autorizaWhatsapp
+                            ),
+                            pagarAnticipo
                         )
                     }
                 },
@@ -855,13 +674,7 @@ internal fun PantallaDatosPedido(
 
                 } else {
 
-                    Text(
-                        text = if (requiereAnticipo) {
-                            "Continuar a Mercado Pago"
-                        } else {
-                            "Confirmar pedido"
-                        }
-                    )
+                    Text("Enviar pedido")
                 }
             }
         }

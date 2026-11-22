@@ -64,8 +64,10 @@ internal fun AplicacionCarniceria() {
     val contexto = LocalContext.current
     val scope = rememberCoroutineScope()
 
+    // Inicio en catálogo moderno: la bienvenida deja de ser la pantalla inicial.
+    // Clientes sin sesión pueden explorar productos y entrar al login desde el catálogo.
     var pantalla by remember {
-        mutableStateOf(Pantalla.BIENVENIDA)
+        mutableStateOf(Pantalla.CATALOGO)
     }
 
     // ====================================
@@ -119,6 +121,12 @@ internal fun AplicacionCarniceria() {
     var categoriaSeleccionada by rememberSaveable {
         mutableStateOf<Int?>(null)
     }
+
+    // Inicio muestra la portada; Catalogo abre directamente los productos.
+    var catalogoConPortada by rememberSaveable {
+        mutableStateOf(true)
+    }
+
 
     var seleccionado by remember {
         mutableStateOf<ProductoDto?>(null)
@@ -844,7 +852,7 @@ internal fun AplicacionCarniceria() {
                 historial = emptyList()
                 detallePedido = null
                 detallePedidoId = null
-                pantalla = Pantalla.BIENVENIDA
+                pantalla = Pantalla.CATALOGO
 
             } catch (e: HttpException) {
 
@@ -859,7 +867,7 @@ internal fun AplicacionCarniceria() {
                     historial = emptyList()
                     detallePedido = null
                     detallePedidoId = null
-                    pantalla = Pantalla.BIENVENIDA
+                    pantalla = Pantalla.CATALOGO
 
                 } else {
 
@@ -939,7 +947,7 @@ internal fun AplicacionCarniceria() {
         pantalla = when (pantalla) {
 
             Pantalla.LOGIN ->
-                Pantalla.BIENVENIDA
+                Pantalla.PERFIL
 
             Pantalla.RECUPERAR_CONTRASENA ->
                 Pantalla.LOGIN
@@ -951,7 +959,7 @@ internal fun AplicacionCarniceria() {
                 Pantalla.CATALOGO
 
             Pantalla.SEGUIMIENTO_INVITADO ->
-                Pantalla.BIENVENIDA
+                Pantalla.CATALOGO
 
             Pantalla.MIS_PEDIDOS ->
                 Pantalla.PERFIL
@@ -961,7 +969,7 @@ internal fun AplicacionCarniceria() {
                 else Pantalla.MIS_PEDIDOS
 
             Pantalla.CATALOGO ->
-                Pantalla.BIENVENIDA
+                Pantalla.CATALOGO
 
             Pantalla.DETALLE ->
                 Pantalla.CATALOGO
@@ -982,7 +990,8 @@ internal fun AplicacionCarniceria() {
 
     BackHandler(
         enabled =
-            pantalla != Pantalla.BIENVENIDA
+            pantalla != Pantalla.BIENVENIDA &&
+                    pantalla != Pantalla.CATALOGO
     ) {
 
         volver()
@@ -1014,43 +1023,66 @@ internal fun AplicacionCarniceria() {
     Scaffold(
 
         bottomBar = {
-
-            if (
-                pantalla == Pantalla.CATALOGO ||
-                pantalla == Pantalla.CARRITO
-            ) {
-
-                BarraCarrito(
-                    total = total,
-                    cantidad = carrito.size,
-
-                    texto = if (
-                        pantalla == Pantalla.CATALOGO
-                    ) {
-                        "Ver carrito"
-                    } else {
-                        "Continuar"
-                    },
-
-                    habilitado = if (
-                        pantalla == Pantalla.CATALOGO
-                    ) {
-                        carrito.isNotEmpty()
-                    } else {
-                        carritoCorrecto
-                    },
-
-                    onClick = {
-
-                        pantalla = if (
-                            pantalla == Pantalla.CATALOGO
-                        ) {
-                            Pantalla.CARRITO
-                        } else {
-                            Pantalla.PEDIDO
-                        }
+            // Mantener la barra de navegacion en todas las secciones
+            // de consulta, incluso sin iniciar sesion.
+            // El formulario de compra y el pago permanecen sin barra
+            // para evitar cambios de pantalla durante una transaccion.
+            val seccionPrincipal = pantalla in listOf(
+                Pantalla.CATALOGO,
+                Pantalla.CARRITO,
+                Pantalla.MIS_PEDIDOS,
+                Pantalla.SEGUIMIENTO_INVITADO,
+                Pantalla.DETALLE_PEDIDO,
+                Pantalla.PERFIL,
+                Pantalla.LOGIN,
+                Pantalla.REGISTRO,
+                Pantalla.RECUPERAR_CONTRASENA
+            )
+            if (seccionPrincipal) {
+                Column {
+                    // El pie de compra sigue siendo el que controla la
+                    // navegación real al carrito y a confirmar el pedido.
+                    if (pantalla == Pantalla.CARRITO) {
+                        BarraCarrito(
+                            total = total,
+                            cantidad = carrito.size,
+                            texto = "Continuar con mi pedido",
+                            habilitado = carritoCorrecto,
+                            onClick = { pantalla = Pantalla.PEDIDO }
+                        )
                     }
-                )
+                    NavegacionPremium7H(
+                        pantalla = pantalla,
+                        catalogoConPortada = catalogoConPortada,
+                        cantidadCarrito = carrito.size,
+                        onInicio = {
+                            catalogoConPortada = true
+                            busqueda = ""
+                            categoriaSeleccionada = null
+                            pantalla = Pantalla.CATALOGO
+                        },
+                        onCatalogo = {
+                            catalogoConPortada = false
+                            pantalla = Pantalla.CATALOGO
+                        },
+                        onCarrito = { pantalla = Pantalla.CARRITO },
+                        onPedidos = {
+                            if (token != null && cliente != null) {
+                                historial = emptyList()
+                                paginaHistorial = 0
+                                hayMasHistorial = false
+                                pantalla = Pantalla.MIS_PEDIDOS
+                                cargarHistorial(1)
+                            } else {
+                                abrirSeguimientoInvitado()
+                            }
+                        },
+                        onCuenta = {
+                            errorCuenta = null
+                            pantalla = Pantalla.PERFIL
+                        }
+                    )
+                }
             }
         }
 
@@ -1196,23 +1228,17 @@ internal fun AplicacionCarniceria() {
                         )
 
                     } else {
-
-                        PantallaBienvenida(
-                            cliente = null,
-
-                            onCatalogo = {
-                                pantalla = Pantalla.CATALOGO
-                            },
-
-                            onLogin = {
+                        PantallaCuentaInvitado(
+                            onVolver = { pantalla = Pantalla.CATALOGO },
+                            onIniciarSesion = {
+                                errorCuenta = null
                                 pantalla = Pantalla.LOGIN
                             },
-
-                            onRegistro = {
+                            onCrearCuenta = {
+                                errorCuenta = null
                                 pantalla = Pantalla.REGISTRO
                             },
-
-                            onSeguimientoInvitado = { abrirSeguimientoInvitado() }
+                            onSeguimiento = { abrirSeguimientoInvitado() }
                         )
                     }
                 }
@@ -1296,6 +1322,8 @@ internal fun AplicacionCarniceria() {
                     PantallaCatalogo(
                         productos = productos,
                         categorias = categorias,
+                        mostrarPortada = catalogoConPortada,
+                        onExplorar = { catalogoConPortada = false },
 
                         busqueda = busqueda,
 
@@ -1328,17 +1356,8 @@ internal fun AplicacionCarniceria() {
                         },
 
                         onCuenta = {
-
                             errorCuenta = null
-
-                            pantalla = if (
-                                token != null &&
-                                cliente != null
-                            ) {
-                                Pantalla.PERFIL
-                            } else {
-                                Pantalla.LOGIN
-                            }
+                            pantalla = Pantalla.PERFIL
                         },
 
                         onDetalle = {

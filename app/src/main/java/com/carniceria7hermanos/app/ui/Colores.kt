@@ -1,61 +1,15 @@
 package com.carniceria7hermanos.app.ui
 
-import android.os.Bundle
-import android.app.DatePickerDialog
-import android.app.TimePickerDialog
-import android.util.Patterns
-import androidx.activity.ComponentActivity
-import androidx.activity.compose.BackHandler
-import androidx.activity.compose.setContent
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
-import com.carniceria7hermanos.app.data.*
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import org.json.JSONObject
-import retrofit2.HttpException
-import java.text.NumberFormat
-import java.time.LocalDate
-import java.time.LocalDateTime
-import java.time.LocalTime
-import java.time.format.DateTimeFormatter
-import java.util.Calendar
-import java.util.Locale
-import kotlin.math.abs
-import kotlin.math.roundToLong
 
-// ========================================
-// COLORES DE LA APP
-// ========================================
-
-internal val Vino = Color(0xFF750D16)
-internal val Rojo = Color(0xFFB71C26)
-internal val Fondo = Color(0xFFFFF8F3)
-internal val Oscuro = Color(0xFF291C1C)
-internal val Dorado = Color(0xFFF5CE8D)
-internal val Gris = Color(0xFF6D6464)
+// Identidad visual MeatPoint Premium
+internal val Vino = Color(0xFF730D18)
+internal val Rojo = Color(0xFFB11322)
+internal val Fondo = Color(0xFFFBF6EF)
+internal val Oscuro = Color(0xFF2B1B1B)
+internal val Dorado = Color(0xFFF2C778)
+internal val Gris = Color(0xFF716660)
+internal val Crema = Color(0xFFFFEBD0)
+internal val Borde = Color(0xFFE8DBD2)
+internal val VinoProfundo = Color(0xFF3D0B12)
+internal val VerdeExito = Color(0xFF2D824C)

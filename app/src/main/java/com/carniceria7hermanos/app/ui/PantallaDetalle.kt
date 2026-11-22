@@ -1,18 +1,9 @@
 package com.carniceria7hermanos.app.ui
 
-import android.os.Bundle
-import android.app.DatePickerDialog
-import android.app.TimePickerDialog
-import android.util.Patterns
-import androidx.activity.ComponentActivity
-import androidx.activity.compose.BackHandler
-import androidx.activity.compose.setContent
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -20,38 +11,27 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
-import com.carniceria7hermanos.app.data.*
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import org.json.JSONObject
-import retrofit2.HttpException
-import java.text.NumberFormat
-import java.time.LocalDate
-import java.time.LocalDateTime
-import java.time.LocalTime
-import java.time.format.DateTimeFormatter
-import java.util.Calendar
+import androidx.compose.ui.unit.sp
+import com.carniceria7hermanos.app.R
+import com.carniceria7hermanos.app.data.ProductoDto
+import java.text.Normalizer
 import java.util.Locale
-import kotlin.math.abs
-import kotlin.math.roundToLong
 
-// ========================================
-// DETALLES DEL PRODUCTO
-// ========================================
+// ====================================================
+// DETALLE DEL PRODUCTO - CARNICERIA 7 HERMANOS
+// Imagenes locales ya incluidas en drawable-nodpi.
+// Conserva las llamadas y validaciones del carrito.
+// ====================================================
 
 @Composable
 internal fun PantallaDetalle(
@@ -61,237 +41,346 @@ internal fun PantallaDetalle(
     onAgregar: (Double) -> Unit,
     onCarrito: () -> Unit
 ) {
+    val fondoDetalle = Fondo
+    val fondoTarjeta = Color.White
+    val bordeSuave = Borde
 
     var cantidad by remember(producto.id_producto) {
-
-        mutableStateOf(
-            cantidadTexto(pasoProducto(producto))
-        )
+        mutableStateOf(cantidadTexto(pasoProducto(producto)))
     }
-
-    var aviso by remember {
+    var aviso by remember(producto.id_producto) {
         mutableStateOf<String?>(null)
     }
 
-    val cantidadActual =
-        cantidadNumero(cantidad)
-
-    val cantidadTotal =
-        (cantidadActual ?: 0.0) + cantidadCarrito
-
+    val cantidadActual = cantidadNumero(cantidad)
+    val disponible = (producto.stock - cantidadCarrito).coerceAtLeast(0.0)
     val validacion = if (cantidadActual == null) {
-
         "Escribe una cantidad válida."
-
     } else {
-
-        validarCantidad(
-            producto,
-            cantidadTotal
-        )
+        validarCantidad(producto, cantidadActual + cantidadCarrito)
+    }
+    val subtotal = producto.precio * (cantidadActual ?: 0.0)
+    val puedeAgregar = validacion == null && cantidadActual != null
+    val unidad = producto.unidad_medida
+    val opciones = if (esUnidadEntera(producto)) {
+        listOf(1.0, 2.0, 3.0, 4.0)
+    } else if (unidad.lowercase(Locale.ROOT) in listOf("g", "ml")) {
+        listOf(250.0, 500.0, 750.0, 1000.0)
+    } else {
+        listOf(0.25, 0.5, 0.75, 1.0)
+    }
+    val foto = remember(producto.id_producto, producto.nombre) {
+        fotoProducto7H(producto)
     }
 
     Column(
-        modifier = Modifier.fillMaxSize()
+        modifier = Modifier
+            .fillMaxSize()
+            .background(fondoDetalle)
     ) {
-
         Encabezado(
             titulo = "Detalle del producto",
-            subtitulo = producto.nombre,
+            subtitulo = "Elige la cantidad que necesitas",
             onVolver = onVolver
         )
 
         Column(
             modifier = Modifier
-                .fillMaxSize()
+                .weight(1f)
                 .verticalScroll(rememberScrollState())
-                .padding(18.dp),
-
-            verticalArrangement =
-                Arrangement.spacedBy(12.dp)
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-
-            ImagenProducto(
-                producto = producto,
-
+            // Fotografia grande, sin depender de internet.
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(220.dp)
-            )
+                    .height(300.dp)
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(Color(0xFFEBDDD0))
+            ) {
+                Image(
+                    painter = painterResource(id = foto),
+                    contentDescription = "Fotografía de ${producto.nombre}",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
 
-            Text(
-                text = producto.nombre,
-
-                style =
-                    MaterialTheme.typography.headlineMedium,
-
-                fontWeight = FontWeight.Black,
-
-                color = Oscuro
-            )
-
-            Text(
-                text = "${dinero(producto.precio)} / ${producto.unidad_medida}",
-
-                style =
-                    MaterialTheme.typography.titleLarge,
-
-                color = Rojo,
-
-                fontWeight = FontWeight.Black
-            )
-
-            Text(
-                text = producto.descripcion
-                    ?: "Sin descripción.",
-
-                color = Gris
-            )
-
-            Text(
-                text = "Existencias: ${cantidadTexto(producto.stock)} ${producto.unidad_medida}"
-            )
-
-            Text(
-                text = "En carrito: ${cantidadTexto(cantidadCarrito)} ${producto.unidad_medida}"
-            )
-
-            HorizontalDivider()
-
-            Text(
-                text = "Cantidad que deseas agregar",
-
-                fontWeight = FontWeight.Bold
-            )
-
-            if (!esUnidadEntera(producto)) {
-
-                LazyRow(
-                    horizontalArrangement =
-                        Arrangement.spacedBy(8.dp)
+                Surface(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(14.dp),
+                    shape = RoundedCornerShape(50),
+                    color = Color.White.copy(alpha = 0.96f),
+                    shadowElevation = 3.dp
                 ) {
+                    Text(
+                        text = producto.categoria,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                        color = Vino,
+                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                }
+            }
 
-                    val opciones = if (
-                        producto.unidad_medida.lowercase(
-                            Locale.ROOT
-                        ) in listOf("g", "ml")
-                    ) {
-                        listOf(
-                            250.0, 500.0, 750.0, 1000.0
-                        )
-                    } else {
-                        listOf(
-                            0.25, 0.5, 0.75, 1.0
+            // Informacion principal del producto.
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = fondoTarjeta,
+                shadowElevation = 2.dp
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(17.dp),
+                    verticalArrangement = Arrangement.spacedBy(9.dp)
+                ) {
+                    Text(
+                        text = producto.nombre,
+                        fontSize = 24.sp,
+                        lineHeight = 28.sp,
+                        fontWeight = FontWeight.Black,
+                        color = Oscuro
+                    )
+                    Text(
+                        text = "${dinero(producto.precio)} / $unidad",
+                        fontSize = 23.sp,
+                        fontWeight = FontWeight.Black,
+                        color = Rojo
+                    )
+
+                    if (!producto.descripcion.isNullOrBlank()) {
+                        Text(
+                            text = producto.descripcion.orEmpty(),
+                            color = Gris,
+                            style = MaterialTheme.typography.bodyMedium
                         )
                     }
 
-                    items(opciones) { opcion ->
+                    HorizontalDivider(color = bordeSuave)
 
-                        FilterChip(
-                            selected =
-                                cantidad ==
-                                        cantidadTexto(opcion),
-
-                            onClick = {
-
-                                cantidad =
-                                    cantidadTexto(opcion)
-
-                                aviso = null
-                            },
-
-                            label = {
-
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Surface(
+                            modifier = Modifier.weight(1f),
+                            color = Color(0xFFF4EDE7),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp)) {
+                                Text("Disponible", color = Gris, fontSize = 12.sp)
                                 Text(
-                                    "${cantidadTexto(opcion)} ${producto.unidad_medida}"
+                                    "${cantidadTexto(producto.stock)} $unidad",
+                                    color = Oscuro,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
-                        )
+                        }
+                        Surface(
+                            modifier = Modifier.weight(1f),
+                            color = Color(0xFFF4EDE7),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp)) {
+                                Text("Ya en carrito", color = Gris, fontSize = 12.sp)
+                                Text(
+                                    "${cantidadTexto(cantidadCarrito)} $unidad",
+                                    color = Oscuro,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
                     }
                 }
             }
 
-            Campo(
-                valor = cantidad,
-
-                etiqueta =
-                    "Cantidad (${producto.unidad_medida})",
-
-                tipo = KeyboardType.Decimal
+            // Selector con opciones rapidas y cantidad manual.
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = fondoTarjeta,
+                shadowElevation = 2.dp
             ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(17.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        "¿Cuánto quieres agregar?",
+                        color = Oscuro,
+                        fontWeight = FontWeight.Black,
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    Text(
+                        "Disponible para agregar: ${cantidadTexto(disponible)} $unidad",
+                        color = Gris,
+                        style = MaterialTheme.typography.bodySmall
+                    )
 
-                cantidad = it
-                aviso = null
-            }
-
-            if (validacion != null) {
-
-                Text(
-                    text = validacion,
-                    color = Rojo
-                )
-            }
-
-            if (
-                cantidadActual != null &&
-                validacion == null
-            ) {
-
-                Text(
-                    text = "Subtotal: ${
-                        dinero(
-                            producto.precio *
-                                    cantidadActual
-                        )
-                    }",
-
-                    fontWeight = FontWeight.Bold,
-
-                    color = Rojo
-                )
-            }
-
-            if (aviso != null) {
-
-                Text(
-                    text = aviso ?: "",
-                    color = Color(0xFF237A3C)
-                )
-            }
-
-            Button(
-                onClick = {
-
-                    if (
-                        cantidadActual != null &&
-                        validacion == null
+                    // Opciones para kilos, gramos o piezas.
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)
                     ) {
-
-                        onAgregar(cantidadActual)
-
-                        aviso = "Agregado al carrito."
+                        opciones.forEach { opcion ->
+                            FilterChip(
+                                modifier = Modifier.weight(1f),
+                                selected = cantidad == cantidadTexto(opcion),
+                                enabled = opcion <= disponible + 0.000001,
+                                onClick = {
+                                    cantidad = cantidadTexto(opcion)
+                                    aviso = null
+                                },
+                                label = {
+                                    Text(
+                                        cantidadTexto(opcion),
+                                        maxLines = 1,
+                                        fontSize = 12.sp
+                                    )
+                                },
+                                shape = RoundedCornerShape(12.dp)
+                            )
+                        }
                     }
-                },
 
-                enabled = validacion == null,
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                val actual = cantidadNumero(cantidad) ?: 0.0
+                                val minimo = if (esUnidadEntera(producto)) 1.0 else 0.01
+                                cantidad = cantidadTexto(
+                                    cantidadRedondeada(
+                                        (actual - pasoProducto(producto)).coerceAtLeast(minimo)
+                                    )
+                                )
+                                aviso = null
+                            },
+                            modifier = Modifier.size(52.dp),
+                            contentPadding = PaddingValues(0.dp),
+                            shape = CircleShape,
+                            enabled = (cantidadActual ?: 0.0) >
+                                    (if (esUnidadEntera(producto)) 1.0 else 0.01)
+                        ) {
+                            Text("−", fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                        }
 
-                modifier = Modifier.fillMaxWidth(),
+                        OutlinedTextField(
+                            value = cantidad,
+                            onValueChange = { texto ->
+                                cantidad = texto.take(12).filter {
+                                    it.isDigit() || it == '.' || it == ','
+                                }
+                                aviso = null
+                            },
+                            modifier = Modifier.weight(1f),
+                            label = { Text("Cantidad ($unidad)") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Decimal
+                            ),
+                            shape = RoundedCornerShape(14.dp)
+                        )
 
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Rojo
-                )
-            ) {
+                        OutlinedButton(
+                            onClick = {
+                                val actual = cantidadNumero(cantidad) ?: 0.0
+                                val siguiente = cantidadRedondeada(
+                                    (actual + pasoProducto(producto)).coerceAtMost(disponible)
+                                )
+                                cantidad = cantidadTexto(siguiente)
+                                aviso = null
+                            },
+                            modifier = Modifier.size(52.dp),
+                            contentPadding = PaddingValues(0.dp),
+                            shape = CircleShape,
+                            enabled = (cantidadActual ?: 0.0) + pasoProducto(producto) <=
+                                    disponible + 0.000001
+                        ) {
+                            Text("+", fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
 
-                Text("Agregar al carrito")
+                    if (validacion != null) {
+                        Text(
+                            text = validacion,
+                            color = Rojo,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+
+                    if (!aviso.isNullOrBlank()) {
+                        Text(
+                            text = aviso.orEmpty(),
+                            color = Color(0xFF287A47),
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                }
             }
+        }
 
-            OutlinedButton(
-                onClick = onCarrito,
-
-                modifier = Modifier.fillMaxWidth()
+        // Resumen siempre visible en la parte inferior.
+        Surface(
+            color = Color.White,
+            shadowElevation = 12.dp
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(9.dp)
             ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Subtotal estimado", color = Gris)
+                    Text(
+                        dinero(if (puedeAgregar) subtotal else 0.0),
+                        color = Rojo,
+                        fontWeight = FontWeight.Black,
+                        fontSize = 21.sp
+                    )
+                }
 
-                Text("Ver carrito")
+                Button(
+                    onClick = {
+                        val nuevaCantidad = cantidadNumero(cantidad)
+                        if (nuevaCantidad != null && validacion == null) {
+                            onAgregar(nuevaCantidad)
+                            aviso = "Producto agregado al carrito."
+                        }
+                    },
+                    enabled = puedeAgregar,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Rojo)
+                ) {
+                    Text("Agregar al carrito", fontWeight = FontWeight.Bold)
+                }
+
+                OutlinedButton(
+                    onClick = onCarrito,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Text("Ver carrito", color = Vino, fontWeight = FontWeight.Bold)
+                }
             }
         }
     }
